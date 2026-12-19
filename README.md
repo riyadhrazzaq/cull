@@ -1,11 +1,42 @@
 # cull
 
-Mark images with the keyboard, then move the marked ones to another folder.
+cull shows the images in a folder as a grid. Use the keyboard to mark images. Then move the marked images to a different folder.
 
-    uv run cull /path/to/photos        # or: uv tool install . && cull /path/to/photos
-    uv run cull -r /path/to/photos     # include subfolders
-    uv run cull --sort date /path      # order by capture date
-    uv run cull --undo /path           # move the last batch back
+cull does not delete images. A move does not overwrite a file. You can undo a move.
+
+## Installation
+
+Requirements:
+
+- Python 3.11 or later
+- [uv](https://docs.astral.sh/uv/)
+
+1. Get the source code:
+
+       git clone <repository-url>
+       cd cull
+
+2. Install the `cull` command:
+
+       uv tool install .
+
+To run cull without installation, use `uv run cull` in the source folder.
+
+## Usage
+
+1. Open a folder:
+
+       cull /path/to/photos
+
+2. Move to an image with `h j k l` or the arrow keys.
+3. Push `m` to mark the image. cull then goes to the next image.
+4. Push `M` to move the marked images.
+5. Select the destination folder.
+6. Read the summary. Then confirm the move.
+
+If you do not give a folder, cull opens the current folder.
+
+To see all keys, push `?` or `F1`.
 
 ## Keys
 
@@ -30,42 +61,49 @@ Mark images with the keyboard, then move the marked ones to another folder.
 
 ## Options
 
-- `-r`, `--recursive`: also scan subfolders (hidden ones and earlier move destinations are skipped).
-- `--no-advance`: stay on the image after `m`. Auto-advance is on by default.
-- `--sort name|date`: default: the order you used last in this folder, else name. Date is EXIF DateTimeOriginal (with its offset if present), else `photoTakenTime` from a Google Takeout JSON sidecar, else the file time. Dates are read in the background; the grid reorders when they are all read.
-- `--bg white|light-gray|dark-gray`: grid background (default white; `grey` also works). The full view stays black.
-- `--no-thumb-cache`: do not use `~/.cache/thumbnails`.
-- `--autosave SECONDS`: how often marks are saved (default 30).
+| Option | Function |
+|---|---|
+| `-r`, `--recursive` | Also scan subfolders. cull skips hidden folders and earlier move destinations. |
+| `--sort name\|date` | Sort by file name or capture date. Default: the last order for this folder, else name. |
+| `--no-advance` | Stay on the image after `m`. |
+| `--bg white\|light-gray\|dark-gray` | Grid background. Default: `white`. |
+| `--no-thumb-cache` | Do not use `~/.cache/thumbnails`. |
+| `--autosave SECONDS` | Interval to save marks. Default: `30`. |
 
-## Undo
+The capture date comes from EXIF `DateTimeOriginal`. If EXIF has no date, cull uses `photoTakenTime` from a Google Takeout JSON file. If both are missing, cull uses the file time.
 
-    cull --undo [folder]               # last batch; asks first (-y to skip)
-    cull --undo --list [folder]        # all batches
-    cull --undo --batch ID [folder]
-    cull --undo --all-legacy [folder]  # log lines written before batch ids
+## Undo a move
 
-Each file goes back to the path it came from. Undo never overwrites: if that name is taken, the file gets ` (1)`. Files no longer at the destination are reported and skipped. An undo is logged as a batch `undo-…`, so it can itself be undone. Undo refuses to run while a cull window has the folder open.
+    cull --undo [folder]               # undo the last batch (-y: do not ask)
+    cull --undo --list [folder]        # show all batches
+    cull --undo --batch ID [folder]    # undo one batch
+    cull --undo --all-legacy [folder]  # undo log lines without a batch ID
+
+Undo moves each file back to its initial path. If that name is in use, the file gets the suffix ` (1)`. If a file is not at the destination, undo skips it. Undo does not run while cull has the folder open.
+
+## Formats
+
+- jpg, png, webp, gif, bmp, tiff
+- heic, heif, avif
+
+cull ignores videos and `.json` files. A move does not move Google Takeout `.json` files.
 
 ## Files
 
-In the photo folder:
+cull writes these files in the photo folder:
 
-- `marked_files.txt`: one relative path per line (UTF-8; `\`, newline and tab are escaped). Saved every 30 s when changed, before a move, and on quit, window close, Ctrl+C, SIGTERM and SIGHUP. Marks for missing files are kept and shown as "stale".
-- `moved_files.log`: `time<TAB>batch<TAB>from<TAB>to` for every move (time with UTC offset). Older 3-column lines `time<TAB>from<TAB>to` are still read.
-- `.cull_session.json`: where you left off: the current image, the furthest image reached (in the grid or the full view), the sort order, the view and the thumbnail size. cull opens there next time. If the current image is gone, it opens at the next one in the saved order. Saved with the marks; a read-only cull does not save it.
-- `.cull.lock`: a second cull on the same folder opens read-only.
+| File | Content |
+|---|---|
+| `marked_files.txt` | The marked images. One relative path per line. |
+| `moved_files.log` | One line per move: time, batch, source, destination. |
+| `.cull_session.json` | The last position, sort order, view and thumbnail size. |
+| `.cull.lock` | The lock. If a second cull opens the folder, it is read-only. |
 
-Elsewhere:
+cull also uses these files:
 
-- `~/.cache/thumbnails/{normal,large,x-large,xx-large}/`: shared thumbnails as in the freedesktop.org spec (also used by file managers). Stale entries (file changed) are ignored; images that cannot be decoded are recorded under `fail/cull-1.0/`.
-- `~/.config/cull/cull.conf`: last move destination (per folder and overall) and the overlay setting.
-
-Formats: jpg, png, webp, gif, bmp, tiff (Qt), and heic/heif/avif (Pillow + pillow-heif). Videos and `.json` sidecars are ignored.
-
-cull never deletes images. A move never overwrites (it adds ` (1)` instead). Moves run in the background: "Stop" ends after the current file, or mid-copy for a cross-disk move, in which case the partial copy is removed and the source is kept. Across disks it copies, fsyncs and checks the size before it removes the source.
+- `~/.cache/thumbnails/`: thumbnails, shared with file managers (freedesktop.org format).
+- `~/.config/cull/cull.conf`: the last destination folder and the overlay setting.
 
 ## Development
 
     uv run pytest
-
-Modules in `src/cull/`: `fsops` (scan, safe moves, log), `marks`, `session` (where you left off), `meta` (EXIF), `undo`, `thumbs` (decoding, caches, freedesktop), `grid`, `viewer`, `mover`, `window`, `cli`.

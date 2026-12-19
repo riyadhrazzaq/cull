@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Keyboard-driven image marker: mark photos, then move the marked ones"
 readme = "README.md"
 authors = [
-    { name = "riyadhrazzaq", email = "riyadh-razzaq@proton.me" }
+    { name = "riyadhrazzaq", email = "riyadh.razzaq@gmail.com" }
 ]
 requires-python = ">=3.11"
 dependencies = [
